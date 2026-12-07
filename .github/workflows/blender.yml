@@ -1,0 +1,35 @@
+name: blender-headless-render
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Blender version (e.g. 4.2.10)"
+        required: true
+        default: "4.2.10"
+  push:
+    paths: ['render.py', '.github/workflows/**']
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender (x64 tarball - no ARM64 Linux build exists)
+        run: |
+          V="${{ github.event.inputs.version || '4.2.10' }}"
+          curl -sSL -o /tmp/blender.tar.xz "https://download.blender.org/release/Blender4.2/blender-${V}-linux-x64.tar.xz"
+          tar -xJf /tmp/blender.tar.xz -C /tmp
+          echo "/tmp/blender-${V}-linux-x64" >> $GITHUB_PATH
+          /tmp/blender-${V}-linux-x64/blender --version
+      - name: Headless render
+        run: |
+          V="${{ github.event.inputs.version || '4.2.10' }}"
+          mkdir -p out
+          OUT=$PWD/out/render.png /tmp/blender-${V}-linux-x64/blender -b --python render.py 2>&1 | tail -20
+          echo "runner: $(uname -m) | $(uname -s)" > out/meta.txt
+      - name: Upload render artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-render
+          path: out/
+          retention-days: 7
